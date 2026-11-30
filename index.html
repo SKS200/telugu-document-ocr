@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Towards Accurate OCR for Telugu Documents Using Fine-Tuned Vision-Language Models</title>
+<meta name="description" content="ShashiOCR: a 1B-parameter vision-language model for page-level Telugu OCR that jointly predicts text, region boxes and reading order. 95.73% CRR / 79.67% WRR on a 452-page human-verified benchmark. CVIP 2026.">
+<meta name="author" content="Shashikanta Sahoo, Ajoy Mondal, Kiran Chandra Yarlagadda, C. V. Jawahar">
+<meta property="og:title" content="Towards Accurate OCR for Telugu Documents Using Fine-Tuned Vision-Language Models">
+<meta property="og:description" content="A 1B VLM for Telugu document OCR, trained without manual transcription, that outperforms its 4B teacher. CVIP 2026.">
+<meta property="og:image" content="https://sks200.github.io/telugu-document-ocr/assets/challenges.jpg">
+<meta property="og:url" content="https://sks200.github.io/telugu-document-ocr/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro:wght@400;500&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<style>
+:root{
+  --text:#1b1b1b; --muted:#5c5c5c; --rule:#d9d9d9; --link:#1f4e8c; --mark:#fff3cf; --ours:#9b1c1c;
+  --crr:#26456e; --wrr:#d4952b;
+  --serif:"Source Serif 4",Charter,"Bitstream Charter",Georgia,serif;
+  --sans:"Source Sans 3","Helvetica Neue",Arial,sans-serif;
+  --mono:"Source Code Pro",Menlo,Consolas,monospace;
+  --tel:"Noto Sans Telugu","Nirmala UI","Gautami","Kohinoor Telugu",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--text);font:18px/1.62 var(--serif)}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+img{max-width:100%;height:auto;display:block}
+.tel{font-family:var(--tel);font-size:.95em}
+code{font-family:var(--mono);font-size:.84em;background:#f4f4f2;padding:1px 4px;border-radius:3px}
+
+.page{max-width:980px;margin:0 auto;padding:0 24px}
+.col{max-width:760px;margin:0 auto}
+
+/* ---- title block ---- */
+header{padding:64px 0 26px;text-align:center}
+h1{font-weight:600;font-size:clamp(28px,3.6vw,40px);line-height:1.2;margin:0 auto 22px;max-width:860px;letter-spacing:-.2px}
+.authors{font-size:20px;margin:0}
+.authors span{white-space:nowrap}
+.affil{font-size:16.5px;color:var(--muted);margin:6px 0 0}
+.venue{font:600 15px var(--sans);letter-spacing:.3px;color:#444;margin:14px 0 0}
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0}
+.links a,.links span{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--sans);color:#fff;background:#262626;border-radius:22px;padding:8px 17px}
+.links a:hover{background:#000;text-decoration:none}
+.links span{background:#9a9a9a;cursor:default}
+.links svg{width:16px;height:16px}
+
+/* ---- sections ---- */
+section{padding:18px 0 8px}
+h2{font-weight:600;font-size:27px;margin:40px 0 14px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+h3{font-weight:600;font-size:20.5px;margin:28px 0 8px}
+p{margin:0 0 14px}
+.abstract p{text-align:justify;hyphens:auto}
+.muted{color:var(--muted)}
+ul,ol{padding-left:24px;margin:0 0 14px}
+li{margin:0 0 6px}
+
+figure{margin:26px 0 30px}
+figure.wide{margin-left:auto;margin-right:auto}
+figcaption{font-size:15.5px;line-height:1.5;color:#3d3d3d;margin-top:10px}
+figcaption b{font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.bordered img{border:1px solid #e6e6e6}
+
+/* teaser */
+.teaser{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:22px 4px}
+.teaser svg{width:200px;height:auto}
+.json{font:13.5px/1.75 var(--mono);color:#333;white-space:pre-wrap;word-break:break-word;margin:0}
+.json .n{color:#8a4b00}.json .s{font-family:var(--tel);font-size:14px;color:#1f5130}
+
+/* math */
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.where{font-size:16.5px;color:#333}
+
+/* tables (booktabs style) */
+.tbl{overflow-x:auto;margin:18px 0 8px}
+table{border-collapse:collapse;width:100%;font:15.5px/1.4 var(--sans)}
+caption{caption-side:bottom;text-align:left;font:15.5px/1.5 var(--serif);color:#3d3d3d;padding-top:10px}
+thead tr:first-child th{border-top:2px solid #222}
+thead tr:last-child th{border-bottom:1px solid #222}
+tbody tr:last-child td{border-bottom:2px solid #222}
+th,td{padding:6px 10px;text-align:left;white-space:nowrap}
+th{font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.mid td{border-top:1px solid #bbb}
+tr.ours td{background:var(--mark)}
+td b{font-weight:700}
+.sub{font-weight:400;color:var(--muted)}
+
+/* interactive figures */
+.widget{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:18px 4px}
+.opts{font:15px var(--sans);display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px;color:#333}
+.opts label{cursor:pointer;white-space:nowrap}
+.opts input{accent-color:#262626;margin:0 5px 0 0;vertical-align:-1px}
+.opts strong{font-weight:600;margin-right:4px}
+.order{display:grid;grid-template-columns:230px 1fr;gap:26px;align-items:center}
+.order svg{width:230px;height:auto}
+.seq{font:15px var(--mono);margin:0 0 8px}
+
+.chart .row{display:grid;grid-template-columns:210px 1fr;gap:12px;align-items:center;padding:3px 0}
+.chart .name{font:14.5px/1.25 var(--sans);text-align:right;color:#222}
+.chart .name small{color:var(--muted)}
+.chart .row.ours .name{font-weight:600;color:var(--ours)}
+.chart .row.closed .name{color:#888}
+.bars{display:flex;flex-direction:column;gap:2px;border-left:1px solid #999}
+.bar{height:11px;position:relative;transition:width .45s ease}
+.bar.c{background:var(--crr)}.bar.w{background:var(--wrr)}
+.row.closed .bar{opacity:.4}
+.row.ours .bar.c{background:var(--ours)}
+.bar i{position:absolute;left:calc(100% + 5px);top:-3px;font:12px var(--sans);font-style:normal;color:#555;white-space:nowrap}
+.key{font:14px var(--sans);color:#444;margin-top:10px}
+.key i{display:inline-block;width:11px;height:11px;margin:0 5px 0 14px;vertical-align:-1px}
+
+pre.bib{background:#f6f6f4;border:1px solid #e6e6e2;padding:16px 18px;overflow-x:auto;font:14px/1.6 var(--mono);margin:0}
+.copy{font:600 13px var(--sans);background:none;border:1px solid #bbb;border-radius:4px;padding:3px 10px;cursor:pointer;float:right}
+footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font:15px var(--sans);color:var(--muted);text-align:center}
+
+@media (max-width:760px){
+  body{font-size:17px}
+  .pair,.teaser,.order{grid-template-columns:1fr}
+  .teaser svg,.order svg{width:180px;margin:0 auto}
+  .chart .row{grid-template-columns:1fr}.chart .name{text-align:left}
+  .abstract p{text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Towards Accurate OCR for Telugu Documents Using Fine-Tuned Vision-Language Models</h1>
+  <p class="authors"><span>Shashikanta Sahoo</span>, <span>Ajoy Mondal</span>, <span>Kiran Chandra Yarlagadda</span>, <span>C. V. Jawahar</span></p>
+  <p class="affil">CVIT, International Institute of Information Technology, Hyderabad, India</p>
+  <p class="venue">CVIP 2026 &middot; NIT Calicut, Kozhikode</p>
+  <div class="links">
+    <span title="Available after the proceedings are published"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Paper (soon)</span>
+    <a href="https://github.com/SKS200/telugu-document-ocr"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg>Code</a>
+    <span title="Weights will be released with the paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Model (soon)</span>
+    <a href="#bibtex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2Zm0 0a2 2 0 0 1 2-2h12"/></svg>BibTeX</a>
+  </div>
+</header>
+
+<figure class="col">
+  <div class="teaser">
+    <svg viewBox="0 0 200 280" role="img" aria-label="Schematic two-column page with five numbered regions">
+      <rect x="1" y="1" width="198" height="278" fill="#fbf8f1" stroke="#c9c2b2"/>
+      <g id="tBoxes"></g>
+    </svg>
+<pre class="json" id="tJson"></pre>
+  </div>
+  <figcaption><b>Output format.</b> ShashiOCR reads a full page in one decoding pass and writes each text region as a box on a 1000&times;1000 grid followed by its text, with regions already in reading order. No separate layout, recognition or ordering stages are involved. (Illustrative example.)</figcaption>
+</figure>
+
+<section class="col abstract" id="abstract">
+  <h2>Abstract</h2>
+  <p>More than eighty million people speak Telugu, yet much of its printed heritage remains accessible only as scanned newspapers, magazines, and books. Accurate OCR of these documents remains challenging due to the complex Telugu script and degraded, densely structured page layouts. We present a fine-tuned vision-language model for Telugu document OCR that jointly recognizes text and preserves document structure without requiring manual transcription of training pages. We use pseudo-labels generated by an OCR foundation model from a large collection of scanned Telugu documents and combine them with synthetically generated documents with exact ground truth. The resulting model, ShashiOCR, performs text recognition with region localization and reading-order prediction in a unified framework. On a held-out evaluation set, our model achieves 95.73% CRR and 79.67% WRR, substantially improving over the teacher OCR model (90.91% CRR, 69.72% WRR) and the strongest open baseline (89.88% CRR, 67.16% WRR). These results demonstrate that fine-tuned vision-language models can provide accurate and structurally aware OCR for Telugu documents while reducing the need for costly manual annotation.</p>
+</section>
+
+<section class="col" id="motivation">
+  <h2>1&nbsp; Why page-level Telugu OCR is hard</h2>
+  <p>Telugu aksharas are built from consonants, vowel signs and conjuncts, and several pairs differ by a single stroke (<span class="tel">ప / వ</span>, <span class="tel">బ / భ</span>, <span class="tel">ద / ధ</span>). Archival scans add ink bleed, show-through, yellowing and broken type, and many pages are dense multi-column layouts. Most earlier Telugu OCR work recognizes isolated characters, words or lines; at page level, errors in layout analysis, segmentation and reading order compound through a conventional pipeline.</p>
+  <p>Existing VLM-based OCR also has practical limits for archives: cloud services are unsuitable for restricted collections, page-level Telugu supervision is scarce, and large models are expensive to run over millions of pages. We therefore aim for a <em>compact, locally deployable</em> model trained <em>without hand transcription</em>.</p>
+  <figure>
+    <img src="assets/challenges.jpg" alt="Table of visually similar Telugu character pairs with Unicode code points, beside cropped archive regions showing show-through, yellowing, ink bleed, struck-out corrections, gutter curl, foxing and library stamps." width="1605" height="1090" loading="lazy">
+    <figcaption><b>Figure 1.</b> Visually similar Telugu characters with their Unicode code points, and page regions from the archive showing show-through, paper yellowing, ink bleed, handwritten corrections, foxing, speckled backgrounds and library stamps.</figcaption>
+  </figure>
+</section>
+
+<section class="col" id="method">
+  <h2>2&nbsp; Method</h2>
+  <h3>2.1&nbsp; Unified task formulation</h3>
+  <p>Given a page image \(I\), the model \(f_\theta\) generates a sequence of \(K\) text regions</p>
+  $$[r_1, r_2, \dots, r_K] \leftarrow f_\theta(I), \qquad r_k = (b_k,\, t_k),$$
+  $$b_k = (x^k_1,\, y^k_1,\, x^k_2,\, y^k_2),$$
+  <p class="where">where \(t_k\) is the text of region \(k\) and \(b_k\) its box on a normalized \(1000\times1000\) grid. Regions are emitted in reading order and \(K\) is decided by the model, so a single sequence encodes localization, reading order and transcription.</p>
+  <p>Training uses the autoregressive negative log-likelihood over target tokens \(s_n\). Because text tokens vastly outnumber coordinate tokens, we up-weight the coordinate tokens (vocabulary entries made only of digits and commas) by a factor of six:</p>
+  $$\mathcal{L} = -\sum_{n=1}^{N} w_n \log p_\theta\!\left(s_n \mid s_{\lt n}, I\right),$$
+  $$w_n = \begin{cases} 6 & \text{if } s_n \text{ is a coordinate token},\\ 1 & \text{otherwise.}\end{cases}$$
+
+  <h3>2.2&nbsp; Column-aware reading order</h3>
+  <p>Teacher outputs are re-ordered before training. Regions with more than 40% horizontal overlap are grouped into a column; columns are read left to right and regions within a column top to bottom. Sorting boxes by their top edge alone interleaves columns, as the figure below shows.</p>
+  <figure>
+    <div class="widget">
+      <div class="opts" role="radiogroup" aria-label="Ordering rule">
+        <strong>Ordering:</strong>
+        <label><input type="radio" name="ord" value="col" checked>column-aware (ours)</label>
+        <label><input type="radio" name="ord" value="naive">sort by top edge</label>
+      </div>
+      <div class="order">
+        <svg viewBox="0 0 1000 1000" id="orderSvg" role="img" aria-label="Two-column page with five numbered regions"></svg>
+        <div><p class="seq" id="orderSeq"></p><p class="where" id="orderNote" style="margin:0"></p></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 2.</b> Emission order on a schematic two-column page under each rule. The ordering is computed live in your browser with the 40% overlap rule.</figcaption>
+  </figure>
+
+  <h3>2.3&nbsp; Training pipeline</h3>
+  <figure>
+    <img src="assets/pipeline.png" alt="Four-stage pipeline: fine-tune LightOnOCR-2-1B student on synthetic pages; Chandra 4B teacher pseudo-labels real pages; fine-tune the student on real pseudo-labelled pages to obtain ShashiOCR 1B; inference on unseen pages gives structured transcription." width="1490" height="610" loading="lazy">
+    <figcaption><b>Figure 3.</b> Overview of the ShashiOCR pipeline.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Synthetic adaptation.</b> The pretrained LightOnOCR-2-1B student is first adapted to Telugu on synthetic pages with exact ground truth.</li>
+    <li><b>Pseudo-labelling.</b> The Chandra 4B teacher transcribes real pages into regions, boxes, reading order and text.</li>
+    <li><b>Real-page fine-tuning.</b> The synthetically adapted student continues training on the real pseudo-labelled pages, picking up degraded print and complex layouts.</li>
+    <li><b>Inference.</b> ShashiOCR produces the structured transcription of an unseen page in a single decoding pass.</li>
+  </ol>
+  <p>Unlike most pseudo-labelling work, which targets classification or line-level recognition, we distil <em>structured page-level</em> outputs from a 4B teacher into a 1B student of a different architecture, and use exact synthetic supervision to counter the teacher's systematic errors.</p>
+</section>
+
+<section class="col" id="data">
+  <h2>3&nbsp; Data</h2>
+  <div class="pair">
+    <figure style="margin:8px 0">
+      <img src="assets/synthetic.jpg" class="bordered" alt="Grid of eight synthetic Telugu pages: newspaper, magazines, article, textbook, science paper, research paper and science magazine." width="1610" height="1105" loading="lazy">
+      <figcaption><b>Figure 4.</b> Synthetic pages produced by the mesh-candidate layout generator.</figcaption>
+    </figure>
+    <figure style="margin:8px 0">
+      <img src="assets/real-archive.jpg" alt="Eight real archive pages: endnote reference, free-verse poetry, bordered memoir page, grammar exercise, 1930s book, halftone photograph with caption, biographical entries, essay page with library stamp." width="1570" height="1098" loading="lazy">
+      <figcaption><b>Figure 5.</b> Real pages from the in-house archive, with worn type, filled-in glyphs, show-through and dense layouts.</figcaption>
+    </figure>
+  </div>
+  <p><b>Synthetic pages (100K).</b> Generated with a mesh-candidate layout pipeline covering newspapers, magazines, books and research papers, in single- and multi-column layouts, with photographs, tables, charts and advertisements. We use 18 Telugu font families, each checked for coverage of characters, vowel signs, virama and frequent conjuncts. Every page carries exact region boxes and text in the same format as the teacher labels.</p>
+  <p><b>Real pages (~750K of ~7.5M).</b> The archive comes from a community digitization effort of Telugu newspapers, periodicals and books, mostly from the mid-twentieth century onward. Page counts per publication are long-tailed, so we sample at the publication level:</p>
+  <div class="tbl"><table style="max-width:480px">
+    <thead><tr><th>Pages in publication</th><th>Pages sampled</th></tr></thead>
+    <tbody><tr><td>&lt; 100</td><td>10% (at least one)</td></tr><tr><td>100&ndash;500</td><td>&asymp; 10%</td></tr><tr><td>&gt; 500</td><td>at most 100</td></tr></tbody>
+  </table></div>
+  <p>The procedure is deterministic. Chandra labels the sampled pages; non-text elements (figures, photographs, separators, table boundaries) are removed and pages with unreadable images, invalid predictions or no text are dropped. Each remaining page is serialized as boxes on the 1000&times;1000 grid followed by text, in column-aware order.</p>
+</section>
+
+<section class="col" id="training">
+  <h2>4&nbsp; Training details</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Base model</td><td>LightOnOCR-2-1B-bbox (Pixtral encoder, 24 layers; Qwen3 decoder, 28 layers)</td></tr>
+      <tr><td>Adaptation</td><td>LoRA, rank 32, &alpha; = 64, dropout 0.05, base frozen</td></tr>
+      <tr><td>LoRA targets</td><td>q, k, v, o and gate, up, down projections in encoder and decoder</td></tr>
+      <tr><td>Trainable parameters</td><td>38.3M (3.7% of the model)</td></tr>
+      <tr><td>Optimizer</td><td>AdamW, &beta; = (0.9, 0.999), no weight decay</td></tr>
+      <tr><td>Learning rate</td><td>10<sup>&minus;4</sup>, cosine schedule, 3% warm-up</td></tr>
+      <tr><td>Batch size</td><td>32 effective (2 pages &times; 16 accumulation steps)</td></tr>
+      <tr><td>Precision</td><td>bfloat16, gradient checkpointing</td></tr>
+      <tr><td>Coordinate weight</td><td>w<sub>n</sub> = 6</td></tr>
+      <tr><td>Hardware</td><td>1 &times; NVIDIA RTX 6000 Ada (48 GB)</td></tr>
+    </tbody>
+    <caption><b>Table 1.</b> Configuration shared by both training stages.</caption>
+  </table></div>
+  <p><b>Chunk-based continual training.</b> Both stages process data in chunks of 5,000 pages: 20 chunks for the 100K synthetic pages, then the 750K real pages. Each chunk is split 90/10 into training and validation, trained for up to 10 epochs with early stopping, and its best adapter initializes the next chunk. This accumulates knowledge across the corpus and gives frequent checkpoints for recovery and monitoring.</p>
+  <p><b>Structure-aware monitoring.</b> Token loss does not reflect the quality of the predicted structure, so after each epoch we decode a fixed 16-page validation subset and track character error rate, box precision and recall at IoU&nbsp;&ge;&nbsp;0.5, mean IoU and region-count agreement. The median predicted box width and horizontal spread flag degenerate outputs where boxes collapse toward a page margin.</p>
+</section>
+
+<section class="col" id="evaluation">
+  <h2>5&nbsp; Evaluation</h2>
+  <p>We evaluate on 452 real pages from the Bhashini initiative, disjoint from training, with manually verified ground truth. The pages come from books, magazines, newspapers and other print, and include skew, ink bleed, show-through, paper ageing and broken or filled-in glyphs.</p>
+  <figure>
+    <img src="assets/benchmark.jpg" alt="Five Bhashini test pages: dense prose, devotional verse with sparse layout, literary criticism article, numbered list with mixed digits, and a title page with large display type." width="2000" height="666" loading="lazy">
+    <figcaption><b>Figure 6.</b> Pages from the Bhashini evaluation set: (a) dense prose, (b) sparsely typeset devotional verse, (c) a titled literary-criticism article, (d) a numbered list, (e) a title page with large display text.</figcaption>
+  </figure>
+  <p>We report the character and word recognition rates</p>
+  $$\mathrm{CRR} = \frac{R_c}{N_c}\times 100, \qquad \mathrm{WRR} = \frac{R_w}{N_w}\times 100,$$
+  <p class="where">where \(R_c, R_w\) are correctly recognized characters and words and \(N_c, N_w\) the totals. Micro scores pool the corpus; macro scores average over pages. All systems run end-to-end with their standard configurations and no oracle layout.</p>
+</section>
+
+<section class="col" id="results">
+  <h2>6&nbsp; Results</h2>
+  <div class="tbl"><table id="mainTable"></table></div>
+  <p>ShashiOCR is the strongest open, locally deployable system on every metric. Against its own teacher it gains <b>+4.82 CRR and +9.95 WRR</b> (micro), and the macro scores move the same way (95.46 / 78.09 vs. 89.88 / 68.32), so the improvement is not confined to a few pages. Compared with the un-adapted LightOnOCR-2-1B (25.58 / 2.42), Telugu-specific adaptation adds over 70 CRR points. Model size alone does not help: Qwen2.5-VL-7B reaches only 34.97% CRR. The commercial services remain ahead on word accuracy (Google Cloud Vision 96.33 / 90.63), but ShashiOCR is within 0.6 CRR points while keeping documents on local hardware.</p>
+  <figure>
+    <div class="widget chart">
+      <div class="opts">
+        <span role="radiogroup" aria-label="Averaging"><strong>Average:</strong>
+          <label><input type="radio" name="avg" value="micro" checked>micro</label>
+          <label><input type="radio" name="avg" value="macro">macro</label></span>
+        <span role="radiogroup" aria-label="Sort"><strong>Sort by:</strong>
+          <label><input type="radio" name="sort" value="c" checked>CRR</label>
+          <label><input type="radio" name="sort" value="w">WRR</label></span>
+        <label><input type="checkbox" id="openOnly">open systems only</label>
+      </div>
+      <div id="chart"></div>
+      <div class="key"><i style="background:var(--crr);margin-left:0"></i>CRR<i style="background:var(--wrr)"></i>WRR &nbsp;&middot;&nbsp; faded bars: closed / cloud services</div>
+    </div>
+    <figcaption><b>Figure 7.</b> The numbers from Table 2, plotted.</figcaption>
+  </figure>
+</section>
+
+<section class="col" id="analysis">
+  <h2>7&nbsp; Analysis</h2>
+  <div class="tbl"><table style="max-width:560px">
+    <thead><tr><th>Source collection</th><th class="n">CRR</th><th class="n">WRR</th></tr></thead>
+    <tbody>
+      <tr><td>Dense prose</td><td class="n">97.49</td><td class="n">85.21</td></tr>
+      <tr><td>Literary-criticism articles</td><td class="n">97.80</td><td class="n">84.12</td></tr>
+      <tr><td>Devotional verse, large display text</td><td class="n">89.75</td><td class="n">63.78</td></tr>
+    </tbody>
+    <caption><b>Table 3.</b> ShashiOCR micro scores per source collection of the test set.</caption>
+  </table></div>
+  <p><b>Errors are concentrated.</b> The first two collections are consistent; the third contains 12 of the 14 pages below 80% CRR and five of the six near-complete failures. Errors come from a few severely degraded pages rather than being spread across the benchmark.</p>
+  <p><b>Errors are mostly sub-character.</b> Outside those pages, vowel-sign (matra) substitutions, deletions and insertions account for roughly 40% of all edits, followed by confusions between visually similar consonants and partially lost conjuncts. Most remaining errors are single-glyph edits rather than dropped or invented words.</p>
+</section>
+
+<section class="col" id="conclusion">
+  <h2>8&nbsp; Conclusion</h2>
+  <p>A 1B-parameter VLM, trained on teacher pseudo-labels from real archival pages plus exact synthetic pages, reads Telugu pages end-to-end (text, localization and reading order) and outperforms its 4B teacher and the other open systems we evaluated, without manual transcription of the training archive. Severe degradation and teacher-induced errors remain the main challenges. Only the fonts, the synthetic generator's script coverage and the teacher are Telugu-specific, so the recipe applies directly to other low-resource Indic scripts.</p>
+</section>
+
+<section class="col" id="bibtex">
+  <h2>BibTeX <button class="copy" type="button" id="copyBib">copy</button></h2>
+<pre class="bib" id="bib">@inproceedings{sahoo2026shashiocr,
+  title     = {Towards Accurate {OCR} for {T}elugu Documents Using Fine-Tuned
+               Vision-Language Models},
+  author    = {Sahoo, Shashikanta and Mondal, Ajoy and
+               Yarlagadda, Kiran Chandra and Jawahar, C. V.},
+  booktitle = {Proceedings of the International Conference on Computer Vision
+               and Image Processing (CVIP)},
+  year      = {2026}
+}</pre>
+  <h3>Acknowledgment</h3>
+  <p>This work is supported by MeitY, Government of India, through the NLTM-Bhashini project. We thank the authors of LightOnOCR and Chandra for releasing their models openly.</p>
+</section>
+
+<footer>CVIT, IIIT Hyderabad &middot; <a href="https://github.com/SKS200/telugu-document-ocr">github.com/SKS200/telugu-document-ocr</a></footer>
+</div>
+
+<script>
+/* teaser: schematic page + output sequence */
+(function(){
+  const R=[[60,40,940,110,"తెలుగు వార్తలు"],[60,140,480,520,"రాష్ట్రంలో భారీ వర్షాలు …"],
+           [60,545,480,950,"విద్యార్థులకు శుభవార్త …"],[520,140,940,610,"సాహిత్య సమీక్ష …"],[520,635,940,950,"ప్రకటనలు …"]];
+  const g=document.getElementById('tBoxes'),NS='http://www.w3.org/2000/svg';
+  const mk=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+  R.forEach((r,i)=>{const x=r[0]/5,y=r[1]*.28,w=(r[2]-r[0])/5,h=(r[3]-r[1])*.28;
+    for(let yy=y+(i?8:9);yy<y+h-3;yy+=(i?7:9)) g.appendChild(mk('rect',{x:x+4,y:yy,width:(w-8)*(.72+.28*Math.abs(Math.sin(yy*3.1))),height:i?2.4:5,fill:'#9c9483'}));
+    g.appendChild(mk('rect',{x,y,width:w,height:h,fill:'none',stroke:'#b05f00','stroke-width':1.3}));
+    const t=mk('text',{x:x+w-3,y:y+10,'text-anchor':'end','font-size':10,'font-family':'Source Sans 3, sans-serif','font-weight':600,fill:'#b05f00'});t.textContent=i+1;g.appendChild(t);});
+  document.getElementById('tJson').innerHTML='[\n'+R.map(r=>`  {"box": <span class="n">[${r.slice(0,4).join(', ')}]</span>, "text": <span class="s">"${r[4]}"</span>}`).join(',\n')+'\n]';
+})();
+
+/* figure 2: column-aware vs naive ordering */
+(function(){
+  const R=[{id:'A',b:[70,60,470,330]},{id:'B',b:[70,360,470,640]},{id:'C',b:[70,670,470,940]},
+           {id:'D',b:[530,60,930,500]},{id:'E',b:[530,530,930,940]}];
+  const svg=document.getElementById('orderSvg'),NS='http://www.w3.org/2000/svg';
+  const mk=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+  const hov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))/Math.min(a[2]-a[0],b[2]-b[0]);
+  function columnAware(){const cols=[];R.forEach(r=>{const c=cols.find(c=>c.some(q=>hov(q.b,r.b)>0.4));c?c.push(r):cols.push([r]);});
+    cols.sort((a,b)=>Math.min(...a.map(r=>r.b[0]))-Math.min(...b.map(r=>r.b[0])));return cols.flatMap(c=>c.sort((a,b)=>a.b[1]-b.b[1]));}
+  const naive=()=>[...R].sort((a,b)=>a.b[1]-b.b[1]||a.b[0]-b.b[0]);
+  function draw(mode){
+    const ord=mode==='col'?columnAware():naive();svg.innerHTML='';
+    svg.appendChild(mk('rect',{x:5,y:5,width:990,height:990,fill:'#fbf8f1',stroke:'#c9c2b2','stroke-width':6}));
+    R.forEach(r=>{const[x1,y1,x2,y2]=r.b,k=ord.indexOf(r)+1;
+      for(let y=y1+36;y<y2-14;y+=30)svg.appendChild(mk('rect',{x:x1+22,y,width:(x2-x1-44)*(.7+.3*Math.abs(Math.sin(y))),height:9,fill:'#cfc8b8'}));
+      svg.appendChild(mk('rect',{x:x1,y:y1,width:x2-x1,height:y2-y1,fill:'none',stroke:mode==='col'?'#26456e':'#9b1c1c','stroke-width':7}));
+      svg.appendChild(mk('circle',{cx:(x1+x2)/2,cy:(y1+y2)/2,r:62,fill:'#fff',stroke:mode==='col'?'#26456e':'#9b1c1c','stroke-width':7}));
+      const t=mk('text',{x:(x1+x2)/2,y:(y1+y2)/2+25,'text-anchor':'middle','font-size':72,'font-weight':600,'font-family':'Source Sans 3, sans-serif',fill:'#1b1b1b'});t.textContent=k;svg.appendChild(t);
+      const l=mk('text',{x:x1+20,y:y2-18,'font-size':44,'font-family':'Source Code Pro, monospace',fill:'#777'});l.textContent=r.id;svg.appendChild(l);});
+    document.getElementById('orderSeq').textContent=ord.map(r=>r.id).join(' → ');
+    document.getElementById('orderNote').textContent=mode==='col'
+      ?'The left column (A, B, C) is read completely before the right column (D, E).'
+      :'Sorting by the top edge alternates between columns, so text from different articles is interleaved.';
+  }
+  document.querySelectorAll('input[name=ord]').forEach(i=>i.addEventListener('change',()=>draw(i.value)));
+  draw('col');
+})();
+
+/* Table 2 + Figure 7 */
+(function(){
+  const D=[ // group, license, name, size, microCRR, microWRR, macroCRR, macroWRR
+    ['Generic VLM','Closed','Sarvam','3B',95.31,90.62,95.08,89.79],
+    ['','Closed','Google Cloud Vision','–',96.33,90.63,96.11,89.85],
+    ['','Closed','Gemini (base)','–',70.09,35.82,70.89,36.12],
+    ['','Open','Qwen2.5-VL-7B','7B',34.97,1.82,35.99,2.47],
+    ['VLM-based OCR','Open','Surya1','9B',84.16,64.79,82.89,62.04],
+    ['','Open','Surya2','0.65B',89.88,67.16,89.38,65.07],
+    ['','Open','LightOnOCR-2-1B','1B',25.58,2.42,26.53,2.72],
+    ['','Open','PaddleOCR-VL','0.9B',55.14,12.89,54.72,11.44],
+    ['','Open','GOT-OCR2.0','0.6B',41.32,20.81,37.60,40.22],
+    ['','Open','DeepSeek-OCR','3B',42.84,5.79,42.11,5.20],
+    ['','Open','dots.ocr','1.7B',63.92,49.95,62.17,48.12],
+    ['','Open','Chandra OCR (teacher)','4B',90.91,69.72,89.88,68.32],
+    ['','Open','ShashiOCR (ours)','1B',95.73,79.67,95.46,78.09],
+    ['Traditional OCR','Open','Tesseract V5','–',93.25,71.13,92.26,67.62],
+    ['','Open','EasyOCR','–',87.64,57.61,86.75,55.31]];
+  let h='<thead><tr><th rowspan="2">Type</th><th rowspan="2">License</th><th rowspan="2">System</th><th rowspan="2" class="n">Size</th><th colspan="2" style="text-align:center">Micro &uarr;</th><th colspan="2" style="text-align:center">Macro &uarr;</th></tr>'+
+        '<tr><th class="n">CRR</th><th class="n">WRR</th><th class="n">CRR</th><th class="n">WRR</th></tr></thead><tbody>';
+  D.forEach(d=>{const ours=d[2].includes('ours');
+    h+=`<tr class="${ours?'ours':''}${d[0]&&d!==D[0]?' mid':''}"><td>${d[0]}</td><td>${d[1]}</td><td>${ours?'<b>'+d[2]+'</b>':d[2]}</td><td class="n">${d[3]}</td>`+
+       d.slice(4).map(v=>`<td class="n">${ours?'<b>'+v.toFixed(2)+'</b>':v.toFixed(2)}</td>`).join('')+'</tr>';});
+  document.getElementById('mainTable').innerHTML=h+'</tbody><caption><b>Table 2.</b> Results on the 452-page Telugu benchmark. Bold: best among open, locally deployable systems. Size is the parameter count; &ldquo;&ndash;&rdquo; means undisclosed or not applicable.</caption>';
+
+  const chart=document.getElementById('chart');
+  function render(){
+    const macro=document.querySelector('input[name=avg]:checked').value==='macro',o=macro?2:0;
+    const key=document.querySelector('input[name=sort]:checked').value, open=document.getElementById('openOnly').checked;
+    const rows=D.filter(d=>!open||d[1]==='Open').map(d=>({n:d[2],l:d[1],s:d[3],c:d[4+o],w:d[5+o]})).sort((a,b)=>b[key]-a[key]);
+    chart.innerHTML=rows.map(r=>`<div class="row${r.n.includes('ours')?' ours':''}${r.l==='Closed'?' closed':''}"><div class="name">${r.n} <small>${r.s}</small></div>
+      <div class="bars"><div class="bar c" style="width:${r.c*.86}%"><i>${r.c.toFixed(2)}</i></div><div class="bar w" style="width:${r.w*.86}%"><i>${r.w.toFixed(2)}</i></div></div></div>`).join('');
+  }
+  document.querySelectorAll('input[name=avg],input[name=sort],#openOnly').forEach(i=>i.addEventListener('change',render));
+  render();
+})();
+
+document.getElementById('copyBib').onclick=async e=>{try{await navigator.clipboard.writeText(document.getElementById('bib').textContent);e.target.textContent='copied';}catch(_){e.target.textContent='select to copy';}setTimeout(()=>e.target.textContent='copy',1500);};
+</script>
+</body>
+</html>
