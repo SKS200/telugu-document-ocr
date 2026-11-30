@@ -114,6 +114,9 @@ td b{font-weight:700}
 .row.closed .bar{opacity:.4}
 .row.ours .bar.c{background:var(--ours)}
 .bar i{position:absolute;left:calc(100% + 5px);top:-3px;font:12px var(--sans);font-style:normal;color:#555;white-space:nowrap}
+.scroll-x{overflow-x:auto}
+#scatter{width:100%;height:auto;display:block}
+@media (max-width:760px){#scatter{min-width:620px}}
 .key{font:14px var(--sans);color:#444;margin-top:10px}
 .key i{display:inline-block;width:11px;height:11px;margin:0 5px 0 14px;vertical-align:-1px}
 
@@ -274,6 +277,21 @@ footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font
   <div class="tbl"><table id="mainTable"></table></div>
   <p>ShashiOCR is the strongest open, locally deployable system on every metric. Against its own teacher it gains <b>+4.82 CRR and +9.95 WRR</b> (micro), and the macro scores move the same way (95.46 / 78.09 vs. 89.88 / 68.32), so the improvement is not confined to a few pages. Compared with the un-adapted LightOnOCR-2-1B (25.58 / 2.42), Telugu-specific adaptation adds over 70 CRR points. Model size alone does not help: Qwen2.5-VL-7B reaches only 34.97% CRR. The commercial services remain ahead on word accuracy (Google Cloud Vision 96.33 / 90.63), but ShashiOCR is within 0.6 CRR points while keeping documents on local hardware.</p>
   <figure>
+    <div class="widget">
+      <div class="opts">
+        <span role="radiogroup" aria-label="Metric"><strong>Metric:</strong>
+          <label><input type="radio" name="sm" value="c" checked>CRR</label>
+          <label><input type="radio" name="sm" value="w">WRR</label></span>
+        <span role="radiogroup" aria-label="Averaging"><strong>Average:</strong>
+          <label><input type="radio" name="sa" value="micro" checked>micro</label>
+          <label><input type="radio" name="sa" value="macro">macro</label></span>
+      </div>
+      <div class="scroll-x"><svg id="scatter" viewBox="0 0 760 470" role="img" aria-label="Scatter plot of model size against recognition rate for all evaluated OCR systems"></svg></div>
+      <div class="key"><i style="background:var(--ours);border-radius:50%;margin-left:0"></i>ShashiOCR<i style="background:#26456e;border-radius:50%"></i>open model<i style="background:#fff;border:1.5px solid #777;border-radius:50%"></i>closed / cloud service<i style="background:rgba(38,69,110,.12)"></i>larger than ShashiOCR and less accurate</div>
+    </div>
+    <figcaption><b>Figure 7.</b> Accuracy against model size (log scale). Telugu-specific adaptation lifts the same 1B backbone by 70.2 CRR points (micro), and the 1B student overtakes its 4B teacher. Larger open models, including the 7B Qwen2.5-VL, sit below it. Systems with undisclosed or non-applicable size are shown in the right-hand column. Hover a point for details.</figcaption>
+  </figure>
+  <figure>
     <div class="widget chart">
       <div class="opts">
         <span role="radiogroup" aria-label="Averaging"><strong>Average:</strong>
@@ -287,7 +305,7 @@ footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font
       <div id="chart"></div>
       <div class="key"><i style="background:var(--crr);margin-left:0"></i>CRR<i style="background:var(--wrr)"></i>WRR &nbsp;&middot;&nbsp; faded bars: closed / cloud services</div>
     </div>
-    <figcaption><b>Figure 7.</b> The numbers from Table 2, plotted.</figcaption>
+    <figcaption><b>Figure 8.</b> All systems in Table 2, ranked.</figcaption>
   </figure>
 </section>
 
@@ -339,7 +357,7 @@ footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font
   R.forEach((r,i)=>{const x=r[0]/5,y=r[1]*.28,w=(r[2]-r[0])/5,h=(r[3]-r[1])*.28;
     for(let yy=y+(i?8:9);yy<y+h-3;yy+=(i?7:9)) g.appendChild(mk('rect',{x:x+4,y:yy,width:(w-8)*(.72+.28*Math.abs(Math.sin(yy*3.1))),height:i?2.4:5,fill:'#9c9483'}));
     g.appendChild(mk('rect',{x,y,width:w,height:h,fill:'none',stroke:'#b05f00','stroke-width':1.3}));
-    const t=mk('text',{x:x+w-3,y:y+10,'text-anchor':'end','font-size':10,'font-family':'Source Sans 3, sans-serif','font-weight':600,fill:'#b05f00'});t.textContent=i+1;g.appendChild(t);});
+    const t=mk('text',{x:x+w-3,y:y+10,'text-anchor':'end','font-size':10,'font-family':'"Source Sans 3", sans-serif','font-weight':600,fill:'#b05f00'});t.textContent=i+1;g.appendChild(t);});
   document.getElementById('tJson').innerHTML='[\n'+R.map(r=>`  {"box": <span class="n">[${r.slice(0,4).join(', ')}]</span>, "text": <span class="s">"${r[4]}"</span>}`).join(',\n')+'\n]';
 })();
 
@@ -360,7 +378,7 @@ footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font
       for(let y=y1+36;y<y2-14;y+=30)svg.appendChild(mk('rect',{x:x1+22,y,width:(x2-x1-44)*(.7+.3*Math.abs(Math.sin(y))),height:9,fill:'#cfc8b8'}));
       svg.appendChild(mk('rect',{x:x1,y:y1,width:x2-x1,height:y2-y1,fill:'none',stroke:mode==='col'?'#26456e':'#9b1c1c','stroke-width':7}));
       svg.appendChild(mk('circle',{cx:(x1+x2)/2,cy:(y1+y2)/2,r:62,fill:'#fff',stroke:mode==='col'?'#26456e':'#9b1c1c','stroke-width':7}));
-      const t=mk('text',{x:(x1+x2)/2,y:(y1+y2)/2+25,'text-anchor':'middle','font-size':72,'font-weight':600,'font-family':'Source Sans 3, sans-serif',fill:'#1b1b1b'});t.textContent=k;svg.appendChild(t);
+      const t=mk('text',{x:(x1+x2)/2,y:(y1+y2)/2+25,'text-anchor':'middle','font-size':72,'font-weight':600,'font-family':'"Source Sans 3", sans-serif',fill:'#1b1b1b'});t.textContent=k;svg.appendChild(t);
       const l=mk('text',{x:x1+20,y:y2-18,'font-size':44,'font-family':'Source Code Pro, monospace',fill:'#777'});l.textContent=r.id;svg.appendChild(l);});
     document.getElementById('orderSeq').textContent=ord.map(r=>r.id).join(' → ');
     document.getElementById('orderNote').textContent=mode==='col'
@@ -406,6 +424,77 @@ footer{margin:56px 0 0;padding:22px 0 40px;border-top:1px solid var(--rule);font
   }
   document.querySelectorAll('input[name=avg],input[name=sort],#openOnly').forEach(i=>i.addEventListener('change',render));
   render();
+
+  /* Figure 7: size vs accuracy */
+  const SZ={'3B':3,'7B':7,'9B':9,'0.65B':.65,'1B':1,'0.9B':.9,'0.6B':.6,'1.7B':1.7,'4B':4};
+  const svg=document.getElementById('scatter'),NS='http://www.w3.org/2000/svg';
+  const mk=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;};
+  const L=62,R=560,T=24,B=410,LANE0=585,LANE1=756,NAX=LANE0+18;
+  const lx=v=>L+(Math.log10(v)-Math.log10(.45))/(Math.log10(12)-Math.log10(.45))*(R-L);
+  const ly=v=>B-v/100*(B-T);
+  const FONT='"Source Sans 3","Helvetica Neue",Arial,sans-serif';
+  const halo={'paint-order':'stroke',stroke:'#fff','stroke-width':4,'stroke-linejoin':'round'};
+  const hit=(b,q)=>b.x1<q.x2&&b.x2>q.x1&&b.y1<q.y2&&b.y2>q.y1;
+  function scatter(){
+    const m=document.querySelector('input[name=sm]:checked').value, macro=document.querySelector('input[name=sa]:checked').value==='macro';
+    const idx=(m==='c'?4:5)+(macro?2:0), mname=m==='c'?'CRR':'WRR';
+    svg.innerHTML='';
+    const ours=D.find(d=>d[2].includes('ours')), base=D.find(d=>d[2]==='LightOnOCR-2-1B'), teach=D.find(d=>d[2].includes('teacher'));
+    const oy=ly(ours[idx]), bx=lx(1), by=ly(base[idx]), tx=lx(4), ty=ly(teach[idx]);
+    // shaded region: larger than ShashiOCR and less accurate
+    svg.appendChild(mk('rect',{x:lx(1.04),y:oy,width:R-lx(1.04),height:B-oy,fill:'#26456e','fill-opacity':.05}));
+    // grid + axes
+    [0,20,40,60,80,100].forEach(v=>{svg.appendChild(mk('line',{x1:L,x2:R,y1:ly(v),y2:ly(v),stroke:v?'#ececec':'#999'}));
+      svg.appendChild(mk('text',{x:L-8,y:ly(v)+4,'text-anchor':'end','font-size':12,'font-family':FONT,fill:'#666'},v));});
+    [.5,1,2,5,10].forEach(v=>{svg.appendChild(mk('line',{x1:lx(v),x2:lx(v),y1:T,y2:B,stroke:'#f0f0f0'}));
+      svg.appendChild(mk('text',{x:lx(v),y:B+18,'text-anchor':'middle','font-size':12,'font-family':FONT,fill:'#666'},v+'B'));});
+    svg.appendChild(mk('line',{x1:L,x2:L,y1:T,y2:B,stroke:'#999'}));
+    svg.appendChild(mk('text',{x:(L+R)/2,y:B+42,'text-anchor':'middle','font-size':13,'font-family':FONT,fill:'#333'},'Parameters (log scale)'));
+    svg.appendChild(mk('text',{x:16,y:(T+B)/2,'text-anchor':'middle','font-size':13,'font-family':FONT,fill:'#333',transform:`rotate(-90 16 ${(T+B)/2})`},`${macro?'Macro':'Micro'} ${mname} (%)`));
+    svg.appendChild(mk('rect',{x:LANE0,y:T,width:LANE1-LANE0,height:B-T,fill:'#f7f7f5'}));
+    svg.appendChild(mk('text',{x:(LANE0+LANE1)/2,y:B+18,'text-anchor':'middle','font-size':12,'font-family':FONT,fill:'#666'},'size n/a'));
+    svg.appendChild(mk('line',{x1:L,x2:R,y1:oy,y2:oy,stroke:'#9b1c1c','stroke-dasharray':'4 4','stroke-opacity':.45}));
+
+    const pts=D.map(d=>({d,x:SZ[d[3]]?lx(SZ[d[3]]):NAX,y:ly(d[idx]),v:d[idx],na:!SZ[d[3]],o:d[2].includes('ours')}));
+    const placed=pts.map(p=>({x1:p.x-8,x2:p.x+8,y1:p.y-8,y2:p.y+8}));
+    placed.push({x1:bx-3,x2:bx+3,y1:oy,y2:by});                       // adaptation arrow
+    const spot=(x,y,w,h,anchor,dirs=[0,13,-13,26,-26,39,-39,52,-52,65,-65])=>{
+      for(const dy of dirs){const x1=anchor==='end'?x-w:anchor==='middle'?x-w/2:x,bb={x1,x2:x1+w,y1:y+dy-h,y2:y+dy+3};
+        if(bb.y1>=T-14&&bb.y2<=B+2&&!placed.some(q=>hit(bb,q))){placed.push(bb);return y+dy;}}
+      return null;};
+    const force=(x,y,w,h,anchor)=>{const x1=anchor==='end'?x-w:x;placed.push({x1,x2:x1+w,y1:y-h,y2:y+3});return y;};
+
+    // arrows
+    const defs=mk('defs',{});const mkArr=(id,c)=>{const mm=mk('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'});mm.appendChild(mk('path',{d:'M0,0 L10,5 L0,10 z',fill:c}));defs.appendChild(mm);};
+    mkArr('ar1','#9b1c1c');mkArr('ar2','#555');svg.appendChild(defs);
+    svg.appendChild(mk('line',{x1:bx,y1:by-8,x2:bx,y2:oy+11,stroke:'#9b1c1c','stroke-width':1.6,'marker-end':'url(#ar1)'}));
+    // teacher -> student curve bulging downward through the shaded area
+    const cy=Math.max(ty,oy)+46, cx=(tx+bx)/2;
+    svg.appendChild(mk('path',{d:`M${tx-8},${ty+3} Q${cx},${cy} ${bx+9},${oy+6}`,fill:'none',stroke:'#555','stroke-width':1.3,'stroke-dasharray':'3 3','marker-end':'url(#ar2)'}));
+    const dl=`student beats teacher: +${(ours[idx]-teach[idx]).toFixed(1)}`;
+    const dy0=spot(cx,(Math.max(ty,oy)+cy)/2+20,dl.length*6.2,12,'middle')??force(cx-dl.length*3.1,(Math.max(ty,oy)+cy)/2+20,dl.length*6.2,12,'start');
+    svg.appendChild(mk('text',{x:cx,y:dy0,'text-anchor':'middle','font-size':12,'font-style':'italic','font-family':FONT,fill:'#444',...halo},dl));
+    const g1=`+${(ours[idx]-base[idx]).toFixed(1)} points`, mid=(by+oy)/2;
+    const gy=spot(bx-9,mid,112,27,'end')??force(bx-9,mid,112,27,'end');
+    const ga=mk('text',{x:bx-9,y:gy-14,'text-anchor':'end','font-size':12.5,'font-family':FONT,fill:'#9b1c1c',...halo});
+    ga.appendChild(mk('tspan',{x:bx-9,dy:0,'font-weight':600},g1));ga.appendChild(mk('tspan',{x:bx-9,dy:15},'Telugu adaptation'));svg.appendChild(ga);
+
+    // points, then labels (highest first)
+    pts.forEach(p=>{const closed=p.d[1]==='Closed';
+      const c=mk('circle',{cx:p.x,cy:p.y,r:p.o?7.5:5.5,fill:p.o?'#9b1c1c':closed?'#fff':'#26456e',stroke:p.o?'#9b1c1c':closed?'#777':'#26456e','stroke-width':closed?1.6:1});
+      c.appendChild(mk('title',{},`${p.d[2]} · ${p.na?'size n/a':p.d[3]} · ${macro?'macro':'micro'} ${mname} ${p.v.toFixed(2)}`));svg.appendChild(c);});
+    [...pts].sort((a,b)=>a.y-b.y).forEach(p=>{
+      const closed=p.d[1]==='Closed', name=p.d[2].replace(' (teacher)',' (4B teacher)').replace(' (ours)','');
+      const fs=p.o?13.5:12, w=name.length*(p.o?7.4:6.2)+2, left=!p.na&&p.x>R-150;
+      const near=[0,13,-13,26,-26];
+      let side=left?'end':'start', x=left?p.x-10:p.x+10, y=spot(x,p.y+4,w,11,side,p.na?undefined:near);
+      if(y==null&&!p.na){side=left?'start':'end';x=left?p.x+10:p.x-10;y=spot(x,p.y+4,w,11,side,near);}
+      if(y==null){side=left?'end':'start';x=left?p.x-10:p.x+10;y=spot(x,p.y+4,w,11,side)??force(x,p.y+4,w,11,side);}
+      if(Math.abs(y-4-p.y)>6) svg.appendChild(mk('line',{x1:p.x+(side==='end'?-6:6),y1:p.y,x2:x+(side==='end'?2:-2),y2:y-4,stroke:'#aaa','stroke-width':.8}));
+      svg.appendChild(mk('text',{x,y,'text-anchor':side,'font-size':fs,'font-weight':p.o?700:400,'font-family':FONT,fill:p.o?'#9b1c1c':closed?'#777':'#333',...halo},name));});
+  }
+  document.querySelectorAll('input[name=sm],input[name=sa]').forEach(i=>i.addEventListener('change',scatter));
+  scatter();
 })();
 
 document.getElementById('copyBib').onclick=async e=>{try{await navigator.clipboard.writeText(document.getElementById('bib').textContent);e.target.textContent='copied';}catch(_){e.target.textContent='select to copy';}setTimeout(()=>e.target.textContent='copy',1500);};
